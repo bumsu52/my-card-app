@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>내 명함관리</title>
+  <meta name="description" content="폰 단독 저장(IndexedDB)과 Google Sheets 연동을 지원하는 월 운영비 0원 AI 명함관리 PWA">
+
+  <!-- Theme & PWA Meta Tags (iOS & Android) -->
+  <meta name="theme-color" content="#2563EB" id="metaThemeColor">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="내 명함관리">
+  <meta name="format-detection" content="telephone=no">
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="512x512" href="./icons/icon-512.png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <img src="./icons/icon-192.png" alt="내 명함관리 아이콘" class="brand-icon" width="32" height="32">
+          <div class="brand-text">
+            <h1 class="app-title">내 명함관리</h1>
+            <button type="button" class="connection-badge" id="connectionBadge" data-state="disconnected" title="설정에서 사용 모드 변경">미설정</button>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="icon-btn" id="btnQuickSync" title="데이터 새로고침" aria-label="데이터 새로고침">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+              <path d="M3 3v5h5"/>
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+              <path d="M16 16h5v5"/>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnThemeToggle" title="테마 변경" aria-label="라이트/다크 모드 전환">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Demo / Notice Banner -->
+    <div class="mode-banner hidden" id="demoBanner">
+      <span>👀 체험 모드로 미리보는 중입니다. (샘플 데이터)</span>
+      <button type="button" class="banner-link-btn" id="btnBannerConnect">모드 설정하기</button>
+    </div>
+
+    <!-- Main Content Views -->
+    <main class="app-main">
+      <!-- ==================== TAB 1: 명함 목록 ==================== -->
+      <section class="view active" id="view-list" aria-label="명함 목록">
+        <div class="search-section">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/>
+              <path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input
+              type="search"
+              id="searchInput"
+              class="search-input"
+              placeholder="이름, 회사, 부서, 직급, 태그, 메모 검색..."
+              autocomplete="off"
+              enterkeyhint="search"
+            >
+            <button type="button" class="search-clear hidden" id="btnClearSearch" aria-label="검색어 지우기">&times;</button>
+          </div>
+
+          <!-- Tag Filter Chips -->
+          <div class="tag-filter-bar" id="tagFilterBar" role="tablist" aria-label="태그 필터">
+            <!-- Dynamically populated -->
+          </div>
+
+          <!-- Summary & Sort Bar -->
+          <div class="list-meta-bar">
+            <span class="list-count" id="listCount">총 0건</span>
+            <div class="sort-wrap">
+              <label for="sortSelect" class="sr-only">정렬 기준</label>
+              <select id="sortSelect" class="sort-select">
+                <option value="newest">최신 등록순</option>
+                <option value="name">이름 가나다순</option>
+                <option value="company">회사 가나다순</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card List Container -->
+        <div class="card-list" id="cardList">
+          <!-- Cards rendered by JS -->
+        </div>
+
+        <!-- Empty State -->
+        <div class="empty-state hidden" id="emptyState">
+          <div class="empty-illustration" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none">
+              <rect x="8" y="14" width="48" height="36" rx="8" fill="currentColor" opacity="0.12"/>
+              <rect x="12" y="18" width="40" height="28" rx="6" stroke="currentColor" stroke-width="2.5"/>
+              <circle cx="24" cy="30" r="4.5" stroke="currentColor" stroke-width="2.2"/>
+              <path d="M18 40c1-3.5 11-3.5 12 0" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M34 26h12M34 32h9M34 38h11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h2 class="empty-title" id="emptyTitle">등록된 명함이 없습니다</h2>
+          <p class="empty-desc" id="emptyDesc">명함 사진을 찍으면 AI가 자동으로 정보를 입력해 드립니다.</p>
+          <button type="button" class="btn btn-primary" id="btnEmptyAdd">+ 첫 명함 등록하기</button>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: 명함 등록 / 수정 ==================== -->
+      <section class="view" id="view-register" aria-label="명함 등록">
+        <!-- Edit Mode Banner -->
+        <div class="edit-mode-bar hidden" id="editModeBar">
+          <div>
+            <strong>명함 수정 중</strong>
+            <span id="editTargetLabel"></span>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCancelEdit">취소</button>
+        </div>
+
+        <!-- Photo Capture & AI OCR Card -->
+        <div class="panel photo-panel">
+          <div class="panel-header">
+            <h2 class="panel-title">1. 명함 사진 &amp; AI 자동 인식</h2>
+            <span class="ai-pill" id="aiModelPill">Gemini AI</span>
+          </div>
+          <p class="panel-desc" id="photoPanelDesc">사진을 촬영하거나 갤러리에서 선택하면 1280px로 자동 최적화 후 AI가 정보를 추출합니다.</p>
+
+          <!-- Hidden File Inputs (Separate Camera & Gallery for iOS/Android) -->
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
+          <input type="file" id="galleryInput" accept="image/*" hidden>
+
+          <div class="capture-actions">
+            <button type="button" class="capture-btn capture-btn-primary" id="btnCamera">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                <circle cx="12" cy="13" r="3"/>
+              </svg>
+              <span>카메라 촬영</span>
+            </button>
+            <button type="button" class="capture-btn capture-btn-secondary" id="btnGallery">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+                <circle cx="9" cy="9" r="2"/>
+                <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+              </svg>
+              <span>갤러리 선택</span>
+            </button>
+          </div>
+
+          <!-- Image Preview & AI Analyze Trigger -->
+          <div class="photo-preview-wrap hidden" id="photoPreviewWrap">
+            <div class="photo-preview-box">
+              <img id="photoPreviewImg" alt="선택한 명함 미리보기">
+              <div class="ai-loading-overlay hidden" id="aiLoadingOverlay">
+                <div class="spinner"></div>
+                <span id="aiLoadingText">Gemini AI가 명함을 읽는 중...</span>
+              </div>
+            </div>
+            <div class="photo-preview-meta">
+              <span class="photo-meta-badge" id="photoMetaBadge">최적화 완료</span>
+              <div class="photo-preview-btns">
+                <button type="button" class="btn btn-primary btn-sm" id="btnAnalyzeAI">✨ AI 다시 인식</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="btnRemovePhoto">사진 제거</button>
+              </div>
+            </div>
+            <div class="inline-alert inline-alert-error hidden" id="aiErrorBanner" role="alert"></div>
+          </div>
+        </div>
+
+        <!-- Business Card Form -->
+        <form id="cardForm" class="panel form-panel" novalidate>
+          <div class="panel-header">
+            <h2 class="panel-title">2. 명함 정보 확인 및 보완</h2>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnResetForm">초기화</button>
+          </div>
+
+          <input type="hidden" id="fieldId">
+          <input type="hidden" id="fieldImageFileId">
+          <input type="hidden" id="fieldImageUrl">
+          <input type="hidden" id="fieldHasLocalImage">
+
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="fieldName">이름 <span class="required">*</span></label>
+              <input type="text" id="fieldName" name="name" placeholder="홍길동" required autocomplete="off">
+            </div>
+
+            <div class="form-field">
+              <label for="fieldCompany">회사 / 소속</label>
+              <input type="text" id="fieldCompany" name="company" placeholder="(주)미래테크" autocomplete="off">
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="fieldDepartment">부서</label>
+                <input type="text" id="fieldDepartment" name="department" placeholder="사업개발팀" autocomplete="off">
+              </div>
+              <div class="form-field">
+                <label for="fieldTitle">직급 / 직책</label>
+                <input type="text" id="fieldTitle" name="title" placeholder="팀장" autocomplete="off">
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="fieldMobile">휴대폰</label>
+                <input type="tel" id="fieldMobile" name="mobile" placeholder="010-1234-5678" autocomplete="off">
+              </div>
+              <div class="form-field">
+                <label for="fieldPhone">회사전화</label>
+                <input type="tel" id="fieldPhone" name="phone" placeholder="02-1234-5678" autocomplete="off">
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="fieldEmail">이메일</label>
+              <input type="email" id="fieldEmail" name="email" placeholder="name@company.com" autocomplete="off">
+            </div>
+
+            <div class="form-field">
+              <label for="fieldAddress">주소</label>
+              <input type="text" id="fieldAddress" name="address" placeholder="서울시 강남구 테헤란로 123" autocomplete="off">
+            </div>
+
+            <div class="form-field">
+              <label for="fieldHandwritingMemo">손글씨 메모 (AI 자동 추출)</label>
+              <input type="text" id="fieldHandwritingMemo" name="handwritingMemo" placeholder="명함에 적힌 손글씨 내용" autocomplete="off">
+            </div>
+
+            <div class="form-divider"></div>
+
+            <div class="form-field">
+              <label for="fieldTags">태그 (쉼표로 구분)</label>
+              <input type="text" id="fieldTags" name="tags" placeholder="고객사, VIP, 파트너" autocomplete="off">
+              <div class="quick-chips" id="quickTagChips">
+                <!-- Dynamically rendered from user presets + ⚙️ 편집 버튼 -->
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="fieldMetSource">만난 경로</label>
+              <input type="text" id="fieldMetSource" name="metSource" placeholder="예: 코엑스 전시회, 김대표 소개" autocomplete="off">
+              <div class="quick-chips" id="quickMetChips">
+                <!-- Dynamically rendered from user presets + ⚙️ 편집 버튼 -->
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="fieldMemo">개인 메모</label>
+              <textarea id="fieldMemo" name="memo" rows="3" placeholder="대화 내용, 후속 일정, 관심사 등을 자유롭게 기록하세요."></textarea>
+            </div>
+          </div>
+
+          <div class="form-submit-area">
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="btnSaveCard">
+              <span class="btn-label">명함 저장하기</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ==================== TAB 3: 설정 ==================== -->
+      <section class="view" id="view-settings" aria-label="설정">
+        <!-- Hybrid Mode Switcher & Connection Config -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">저장 모드 및 연결 설정</h2>
+          </div>
+          <p class="panel-desc">
+            원하는 저장 방식을 언제든 선택할 수 있습니다. 모든 키·URL·PIN은 오직 현재 기기의 <code>localStorage</code>에만 저장됩니다.
+          </p>
+
+          <!-- Mode Tabs -->
+          <div class="mode-tabs" role="tablist" aria-label="저장 모드 선택">
+            <button type="button" class="mode-tab active" data-settings-mode="local" role="tab" aria-selected="true">
+              📱 폰 단독 모드
+            </button>
+            <button type="button" class="mode-tab" data-settings-mode="sheets" role="tab" aria-selected="false">
+              ☁️ 구글 시트 연동
+            </button>
+          </div>
+
+          <!-- Settings Panel A: 폰 단독 모드 (IndexedDB + Direct Gemini REST) -->
+          <form id="localSettingsForm" class="form-grid mode-panel active" novalidate>
+            <div class="mode-info-box">
+              <strong>📱 폰 단독 모드 (IndexedDB)</strong>
+              <p>Apps Script 없이 이 기기의 브라우저 DB에 명함과 사진을 대용량 저장합니다. API 키를 비워두면 수동 입력 모드로 동작합니다.</p>
+            </div>
+
+            <div class="form-field">
+              <label for="settingGeminiKey">Gemini API 키 (선택 · AI 인식용)</label>
+              <div class="input-with-action">
+                <input
+                  type="password"
+                  id="settingGeminiKey"
+                  placeholder="AIza... (비워두면 수동 입력 가능)"
+                  autocomplete="off"
+                  spellcheck="false"
+                >
+                <button type="button" class="input-toggle-btn" id="btnToggleGeminiKey" aria-label="API 키 표시 전환">보기</button>
+              </div>
+            </div>
+
+            <details class="guide-accordion">
+              <summary>🔑 Gemini API 키 무료 발급 방법 보기</summary>
+              <ol class="guide-steps">
+                <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio (aistudio.google.com)</a>에 구글 계정으로 로그인합니다.</li>
+                <li><strong>Create API key</strong> 버튼을 눌러 무료 API 키를 생성하고 복사합니다.</li>
+                <li>복사한 키를 위 입력창에 붙여넣으면 끝! (키는 이 기기에만 저장됩니다.)</li>
+              </ol>
+            </details>
+
+            <div class="form-field">
+              <label for="settingGeminiModel">Gemini AI 모델</label>
+              <select id="settingGeminiModel" class="form-select">
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (기본 · 초고속 · 무료 일 500건)</option>
+                <option value="gemini-3.8-flash">gemini-3.8-flash (고정밀 · thinking low)</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash (호환 안정)</option>
+                <option value="custom">직접 입력...</option>
+              </select>
+            </div>
+
+            <div class="form-field hidden" id="customModelWrap">
+              <label for="settingCustomModel">직접 입력할 모델명</label>
+              <input
+                type="text"
+                id="settingCustomModel"
+                placeholder="예: gemini-3.5-flash-lite"
+                autocomplete="off"
+                spellcheck="false"
+              >
+            </div>
+
+            <button type="button" class="btn btn-secondary btn-block" id="btnTestLocalApi">
+              ⚡ API 연결 테스트
+            </button>
+            <div class="inline-alert hidden" id="localApiTestResult" role="status"></div>
+
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary" id="btnSaveLocalSettings">폰 모드로 저장</button>
+              <button type="button" class="btn btn-outline-danger" id="btnClearGeminiKey">API 키 삭제</button>
+            </div>
+          </form>
+
+          <!-- Settings Panel B: 구글 시트 연동 모드 (Apps Script + Sheets + Drive) -->
+          <form id="sheetsSettingsForm" class="form-grid mode-panel" novalidate>
+            <div class="mode-info-box">
+              <strong>☁️ 구글 시트 연동 모드 (PC 동기화)</strong>
+              <p>본인의 Google Sheets와 Drive에 명함 및 원본 사진을 동기화하며, Apps Script를 통해 안전하게 AI 인식을 수행합니다.</p>
+            </div>
+
+            <div class="form-field">
+              <label for="settingScriptUrl">Apps Script 웹앱 URL</label>
+              <input
+                type="url"
+                id="settingScriptUrl"
+                placeholder="https://script.google.com/macros/s/.../exec"
+                autocomplete="off"
+                spellcheck="false"
+              >
+            </div>
+
+            <div class="form-field">
+              <label for="settingPin">접속 비밀번호 (PIN 4~6자리)</label>
+              <div class="input-with-action">
+                <input
+                  type="password"
+                  id="settingPin"
+                  inputmode="numeric"
+                  pattern="[0-9]{4,6}"
+                  minlength="4"
+                  maxlength="6"
+                  placeholder="4~6자리 숫자"
+                  autocomplete="off"
+                >
+                <button type="button" class="input-toggle-btn" id="btnTogglePin" aria-label="PIN 표시 전환">보기</button>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-secondary btn-block" id="btnTestSheetsApi">
+              ⚡ API 연결 테스트
+            </button>
+            <div class="inline-alert hidden" id="sheetsApiTestResult" role="status"></div>
+
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary" id="btnSaveSheetsSettings">시트 연결 및 적용</button>
+              <button type="button" class="btn btn-outline-danger" id="btnClearSheetsConfig">연결 해제</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Data Sync, Backup & Restore -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">데이터 관리 및 백업</h2>
+          </div>
+          <div class="sync-status-box">
+            <div class="sync-stat">
+              <span class="sync-stat-label">현재 모드 / 저장된 명함</span>
+              <strong class="sync-stat-value" id="statTotalCards">0건</strong>
+            </div>
+            <div class="sync-stat">
+              <span class="sync-stat-label">마지막 동기화</span>
+              <strong class="sync-stat-value" id="statLastSynced">-</strong>
+            </div>
+          </div>
+
+          <!-- Hidden JSON Restore File Input -->
+          <input type="file" id="jsonRestoreInput" accept=".json,application/json" hidden>
+
+          <div class="settings-action-list">
+            <button type="button" class="settings-action-item" id="btnSyncNow">
+              <div class="settings-action-info">
+                <strong>데이터 새로고침</strong>
+                <span id="syncActionDesc">저장소에서 최신 명함 목록을 다시 불러옵니다.</span>
+              </div>
+              <span class="chevron">&rsaquo;</span>
+            </button>
+
+            <button type="button" class="settings-action-item" id="btnExportCsv">
+              <div class="settings-action-info">
+                <strong>엑셀(CSV) 다운로드</strong>
+                <span>현재 표시 중인 목록을 한글 호환(UTF-8 BOM) CSV로 내보냅니다.</span>
+              </div>
+              <span class="chevron">&rsaquo;</span>
+            </button>
+
+            <!-- 폰 단독 모드(IndexedDB) 전용 전체 JSON 백업 / 복원 -->
+            <button type="button" class="settings-action-item local-backup-item" id="btnExportJsonBackup">
+              <div class="settings-action-info">
+                <strong>💾 전체 백업 (JSON 다운로드)</strong>
+                <span>폰에 저장된 명함 텍스트와 원본 사진 전체를 JSON 파일로 백업합니다.</span>
+              </div>
+              <span class="chevron">&rsaquo;</span>
+            </button>
+
+            <button type="button" class="settings-action-item local-backup-item" id="btnImportJsonBackup">
+              <div class="settings-action-info">
+                <strong>📂 백업 복원 (JSON 업로드)</strong>
+                <span>JSON 백업 파일을 불러와 기존 데이터와 안전하게 병합 복원합니다.</span>
+              </div>
+              <span class="chevron">&rsaquo;</span>
+            </button>
+
+            <button type="button" class="settings-action-item" id="btnToggleDemoMode">
+              <div class="settings-action-info">
+                <strong id="demoToggleTitle">체험 모드(샘플 데이터) 켜기</strong>
+                <span id="demoToggleDesc">샘플 명함 3건으로 앱 기능을 미리 테스트합니다.</span>
+              </div>
+              <span class="chevron">&rsaquo;</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Preset Management: 자주 쓰는 태그 / 만난 경로 관리 -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">자주 쓰는 태그 / 만난 경로 관리</h2>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnResetAllPresets">기본값 초기화</button>
+          </div>
+          <p class="panel-desc">명함 등록 화면에 표시되는 추천 버튼을 자유롭게 추가·수정·삭제할 수 있습니다. (JSON 백업에도 함께 저장됨)</p>
+
+          <div class="preset-summary-group">
+            <div class="preset-summary-row">
+              <div class="preset-summary-head">
+                <strong>태그 프리셋</strong>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnSettingsEditTags">⚙️ 편집</button>
+              </div>
+              <div class="preset-preview-chips" id="settingsTagPresetPreview"></div>
+            </div>
+
+            <div class="preset-summary-row">
+              <div class="preset-summary-head">
+                <strong>만난 경로 프리셋</strong>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnSettingsEditMets">⚙️ 편집</button>
+              </div>
+              <div class="preset-preview-chips" id="settingsMetPresetPreview"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- App & Install Info -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">화면 및 앱 설치 안내</h2>
+          </div>
+
+          <div class="theme-selector" role="group" aria-label="테마 선택">
+            <button type="button" class="theme-opt" data-theme="light">라이트</button>
+            <button type="button" class="theme-opt" data-theme="dark">다크</button>
+            <button type="button" class="theme-opt" data-theme="system">시스템</button>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-block hidden" id="btnInstallPwa" style="margin-top: 12px;">
+            📲 홈 화면에 앱 설치하기
+          </button>
+
+          <div class="install-guide">
+            <p><strong>아이폰(Safari):</strong> 하단 공유 버튼(⬆️) &rarr; <em>홈 화면에 추가</em></p>
+            <p><strong>안드로이드(Chrome):</strong> 우측 상단 메뉴(⋮) &rarr; <em>앱 설치</em> 또는 <em>홈 화면에 추가</em></p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav" aria-label="주요 메뉴">
+      <button type="button" class="nav-item active" data-tab="list" aria-label="명함 목록">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect width="18" height="14" x="3" y="5" rx="2"/>
+          <path d="M7 15h4M15 15h2M7 11h2M13 11h4"/>
+        </svg>
+        <span>명함 목록</span>
+      </button>
+
+      <button type="button" class="nav-item nav-item-accent" data-tab="register" aria-label="명함 등록">
+        <span class="nav-fab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+        </span>
+        <span>명함 등록</span>
+      </button>
+
+      <button type="button" class="nav-item" data-tab="settings" aria-label="설정">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>설정</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL 1: 최초 실행 하이브리드 시작 설정 ==================== -->
+  <div class="modal-backdrop hidden" id="setupModal" role="dialog" aria-modal="true" aria-labelledby="setupModalTitle">
+    <div class="modal-sheet setup-sheet">
+      <div class="setup-hero">
+        <img src="./icons/icon-192.png" alt="내 명함관리" width="52" height="52" class="setup-logo">
+        <h2 id="setupModalTitle">내 명함관리 시작하기</h2>
+        <p>원하는 저장 방식을 선택하세요. 설정 탭에서 언제든 변경할 수 있습니다.</p>
+      </div>
+
+      <!-- 2-Tab Mode Selector -->
+      <div class="mode-tabs setup-mode-tabs" role="tablist" aria-label="시작 모드 선택">
+        <button type="button" class="mode-tab active" data-setup-tab="local" role="tab" aria-selected="true">
+          📱 폰에 바로 저장<span class="mode-tab-sub">1분 시작</span>
+        </button>
+        <button type="button" class="mode-tab" data-setup-tab="sheets" role="tab" aria-selected="false">
+          ☁️ 구글 시트 연동<span class="mode-tab-sub">PC 동기화</span>
+        </button>
+      </div>
+
+      <!-- Setup Tab 1: 폰 단독 모드 -->
+      <form id="setupLocalForm" class="form-grid mode-panel active" novalidate>
+        <div class="form-field">
+          <label for="setupGeminiKey">Gemini API 키 <span class="label-optional">(선택)</span></label>
+          <div class="input-with-action">
+            <input
+              type="password"
+              id="setupGeminiKey"
+              placeholder="AIza... (없으면 비워두고 수동 입력 가능)"
+              autocomplete="off"
+              spellcheck="false"
+            >
+            <button type="button" class="input-toggle-btn" id="btnToggleSetupGeminiKey" aria-label="API 키 표시 전환">보기</button>
+          </div>
+        </div>
+
+        <details class="guide-accordion">
+          <summary>🔑 API 키 발급 방법 보기 (무료 · 1분 소요)</summary>
+          <ol class="guide-steps">
+            <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>에 구글 계정으로 로그인</li>
+            <li><strong>Create API key</strong> 클릭 후 발급된 키 복사</li>
+            <li>위 입력창에 붙여넣기 (이 기기 브라우저에만 저장됨)</li>
+          </ol>
+        </details>
+
+        <button type="submit" class="btn btn-primary btn-lg btn-block" id="btnSetupLocalSubmit">시작하기</button>
+      </form>
+
+      <!-- Setup Tab 2: 구글 시트 연동 모드 -->
+      <form id="setupSheetsForm" class="form-grid mode-panel" novalidate>
+        <div class="form-field">
+          <label for="setupScriptUrl">Apps Script 웹앱 URL</label>
+          <input
+            type="url"
+            id="setupScriptUrl"
+            placeholder="https://script.google.com/macros/s/.../exec"
+            required
+            autocomplete="off"
+            spellcheck="false"
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="setupPin">접속 비밀번호 (PIN 4~6자리)</label>
+          <input
+            type="password"
+            id="setupPin"
+            inputmode="numeric"
+            minlength="4"
+            maxlength="6"
+            placeholder="Code.gs에 설정한 PIN 입력"
+            required
+            autocomplete="off"
+          >
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-lg btn-block" id="btnSetupSheetsSubmit">연결하고 시작하기</button>
+      </form>
+
+      <div class="setup-divider"><span>또는</span></div>
+      <button type="button" class="btn btn-secondary btn-block" id="btnStartDemo">
+        샘플 데이터로 먼저 둘러보기
+      </button>
+      <p class="setup-footnote">입력한 API 키·URL·PIN은 이 기기의 브라우저에만 저장됩니다.</p>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: 명함 상세 보기 ==================== -->
+  <div class="modal-backdrop hidden" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailName">
+    <div class="modal-sheet detail-sheet">
+      <div class="modal-header">
+        <h2 id="detailName" class="modal-title">명함 상세</h2>
+        <button type="button" class="modal-close" data-close-modal="detailModal" aria-label="닫기">&times;</button>
+      </div>
+      <div class="detail-body" id="detailBody">
+        <!-- Populated dynamically -->
+      </div>
+      <div class="modal-footer detail-footer" id="detailFooter">
+        <!-- Action buttons populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: 원본 명함 사진 보기 ==================== -->
+  <div class="modal-backdrop hidden" id="photoModal" role="dialog" aria-modal="true" aria-labelledby="photoModalTitle">
+    <div class="modal-sheet photo-sheet">
+      <div class="modal-header">
+        <h2 id="photoModalTitle" class="modal-title">원본 명함 사진</h2>
+        <button type="button" class="modal-close" data-close-modal="photoModal" aria-label="닫기">&times;</button>
+      </div>
+      <div class="photo-viewer-body">
+        <div class="photo-viewer-loader hidden" id="photoViewerLoader">
+          <div class="spinner"></div>
+          <span id="photoViewerLoaderText">원본 사진을 불러오는 중...</span>
+        </div>
+        <img id="photoViewerImg" class="hidden" alt="원본 명함 사진">
+        <div class="photo-viewer-error hidden" id="photoViewerError">
+          <p>앱 내에서 사진을 바로 불러오지 못했습니다.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <a id="btnOpenDriveExternal" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-block hidden">
+          Google Drive에서 열기 ↗
+        </a>
+        <button type="button" class="btn btn-primary btn-block" data-close-modal="photoModal">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: 삭제 확인 ==================== -->
+  <div class="modal-backdrop hidden" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-sheet confirm-sheet">
+      <h2 id="confirmTitle" class="modal-title">명함을 삭제할까요?</h2>
+      <p id="confirmMessage" class="confirm-message">삭제된 명함은 복구할 수 없습니다.</p>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary" id="btnConfirmCancel">취소</button>
+        <button type="button" class="btn btn-danger" id="btnConfirmOk">삭제하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 5: 추천 프리셋 편집 ==================== -->
+  <div class="modal-backdrop hidden" id="presetModal" role="dialog" aria-modal="true" aria-labelledby="presetModalTitle">
+    <div class="modal-sheet preset-sheet">
+      <div class="modal-header">
+        <h2 id="presetModalTitle" class="modal-title">추천 항목 편집</h2>
+        <button type="button" class="modal-close" data-close-modal="presetModal" aria-label="닫기">&times;</button>
+      </div>
+
+      <form id="presetAddForm" class="preset-add-bar" novalidate>
+        <input
+          type="text"
+          id="presetNewInput"
+          placeholder="새 항목 이름 입력..."
+          maxlength="30"
+          autocomplete="off"
+        >
+        <button type="submit" class="btn btn-primary btn-sm" id="btnPresetAdd">+ 추가</button>
+      </form>
+
+      <div class="preset-edit-list" id="presetEditList">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="modal-footer">
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary" id="btnPresetRestoreDefault">기본값 복원</button>
+          <button type="button" class="btn btn-primary" data-close-modal="presetModal">완료</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Loading Bar -->
+  <div class="top-progress hidden" id="topProgress" aria-hidden="true"></div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

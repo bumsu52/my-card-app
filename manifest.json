@@ -1,0 +1,26 @@
+{
+  "name": "내 명함관리",
+  "short_name": "내 명함관리",
+  "description": "AI 명함 인식과 Google Sheets 기반 월 운영비 0원 개인 업무용 명함관리 PWA",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F8FF",
+  "theme_color": "#2563EB",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
